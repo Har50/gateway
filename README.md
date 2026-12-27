@@ -2,7 +2,6 @@
 **The Decentralized x402 Payment & Compliance Gateway for Autonomous AI**
 [![npm version](https://img.shields.io/npm/v/@ngtchain/mcp.svg)](https://www.npmjs.com/package/@ngtchain/mcp)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)]()
 AgentExec is the infrastructure layer that enables autonomous AI agents to natively handle paywalled APIs, gasless execution, and complex regulatory compliance (like India VDA §194S TDS) without human intervention. By bridging the Model Context Protocol (MCP) with Base L2 settlement, AgentExec transforms LLMs from passive chatbots into active economic participants.
 ---
 ## 💡 Use Cases: What Can You Build with AgentExec?
@@ -68,5 +67,15 @@ AgentExec v2.6 includes the foundational middleware for **HyperFluid**, a zero-g
 * **Dual-Signature Asset Swaps:** Both Maker and Taker sign `receiveWithAuthorization` payloads.
 * **Atomic Rollbacks:** Safe batching ensures a single failed signature does not revert an entire L2 settlement batch.
 ---
-## 📄 License
-MIT License. See `LICENSE` for details.
+## 📄 Copyright and permitted use
+
+© 2026 Plavena (proprietorship of Harsh Dhillon). All rights reserved.
+
+- **Open source (MIT):** the `@ngtchain/*` npm packages, under the licence inside each package.
+- **Not open source:** the AgentExec service, VPC Shield and VeloSwitch. This repository holds documents about them, not their code, and gives no right to copy or rebuild them.
+- **These documents:** you may read them, link to them, and quote short parts with credit. Please ask before republishing or reusing them.
+- **Names:** do not use our names or logos in a way that suggests we made or approve your product.
+
+An earlier version of this page said "MIT". This notice applies from now on and does not take back rights already given for earlier copies.
+
+To ask for permission: harsh@plavena.com

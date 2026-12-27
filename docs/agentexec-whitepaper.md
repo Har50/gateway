@@ -1,7 +1,6 @@
 # ⚡ AgentExec v2.6: Decentralized x402 & Compliance Gateway
 
 [![Version](https://img.shields.io/badge/version-2.6-blue.svg)](https://github.com/Har50/gateway)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Network](https://img.shields.io/badge/network-Base_L2-blue)](https://base.org)
 [![NPM Packages](https://img.shields.io/badge/npm-@ngtchain-red)](#packages)
 
@@ -13,7 +12,7 @@
 
 As autonomous AI agents evolve from conversational interfaces to active economic participants, they remain financially siloed by legacy banking infrastructure. Traditional payment gateways rely on human-centric identity verification (KYC), centralized clearinghouses, and cloud-dependent execution, creating latency bottlenecks and single points of failure. 
 
-**AgentExec v2.6** solves this by establishing a decentralized, machine-native payment and compliance architecture on Base L2. By combining the HTTP 402 protocol, EIP-3009 gasless signatures, and an air-gapped sub-50ms risk engine, AgentExec enables autonomous systems to execute compliant, peer-to-peer micro-transactions natively.
+**AgentExec v2.6** solves this by establishing a decentralized, machine-native payment and compliance architecture on Base L2. By combining the HTTP 402 protocol, EIP-3009 gasless signatures, and fail-closed policy checks, AgentExec enables autonomous systems to execute compliant, peer-to-peer micro-transactions natively.
 
 ---
 
@@ -23,7 +22,7 @@ AgentExec revives and modernizes the native internet standard for micro-payments
 
 1. **The Challenge:** An agent requests a premium endpoint. The server intercepts the request and responds with a `402` challenge, specifying the required fee (e.g., `0.001 USDC`) and the EVM settlement network (Base).
 2. **The Signature:** The agent automatically generates an EIP-712 structured data signature utilizing its local private key, entirely off-chain.
-3. **The Execution:** The server validates the signature in-memory. If valid, the API serves the data, and the signature is queued for batch settlement on the decentralized ledger.
+3. **The Execution:** The server validates the signature in-memory. If valid, the payment is settled on Base, and only then does the API serve the data.
 
 ---
 
@@ -32,46 +31,51 @@ AgentExec revives and modernizes the native internet standard for micro-payments
 To eliminate the friction of agent wallets requiring native gas tokens (ETH), AgentExec leverages the **EIP-3009 (`transferWithAuthorization`)** standard for USDC on Base L2.
 
 * **Zero-Gas Execution:** Agents never pay network gas fees. They solely sign cryptographic authorizations allowing the gateway to pull the exact USDC fee.
-* **Batch Relaying:** To optimize throughput and prevent nonce-collision bottlenecks, approved x402 signatures are held in a PostgreSQL queue (`PENDING_ANCHOR`) and scooped by a background worker. The worker submits these as a unified multicall batch to a custom Base L2 smart contract, achieving fraction-of-a-cent settlement efficiency.
-* **Cryptographic Finality:** By settling on Base, AgentExec achieves ~2-second finality on a decentralized, permissionless ledger, completely bypassing legacy clearinghouses.
+* **Batch Relaying (planned, not live):** Today each payment is settled on its own, before the data is served, as in the Quick Start below. The planned design would hold approved x402 signatures in a PostgreSQL queue (`PENDING_ANCHOR`), and a background worker would submit them in batches to a custom Base L2 smart contract.
+* **On-Chain Settlement:** Payments settle on Base, a permissionless ledger, instead of through legacy clearinghouses.
 
 ---
 
 ## 🛡️ Compliance & Risk: VPCShield & VeloSwitch
 
-In enterprise and institutional environments, executing decentralized transactions without localized compliance guardrails is a non-starter. AgentExec natively integrates a two-tier risk and compliance architecture designed for maximum throughput.
+In enterprise and institutional environments, executing decentralized transactions without localized compliance guardrails is a non-starter. AgentExec natively integrates a two-tier risk and compliance architecture.
 
-### VeloSwitch: Sub-50ms Risk Engine
-Written in Node.js/Go, VeloSwitch is a high-performance in-memory payment risk engine. Utilizing V8 garbage collection tuning, asynchronous Pino logging, and LRU caching for static blocklists, VeloSwitch evaluates transaction velocity, payload schemas, and merchant codes in under 50 milliseconds, ensuring the gateway can handle 500+ RPS without blocking the event loop.
+### VeloSwitch: Fail-Closed Route Check
+VeloSwitch is the route check at `POST https://api.agentexec.dev/v1/route/evaluate`. It returns an ALLOW or DENY receipt, and denies any request with a missing field or an unapproved counterparty. We do not publish latency, throughput, or uptime figures for it, because none have been benchmarked.
 
-### VPCShield: Air-Gapped Regulatory Compliance
-Unlike cloud-dependent KYC APIs, VPCShield operates entirely air-gapped within the enterprise's own infrastructure. 
+### VPCShield: Regulatory Compliance
+VPCShield is designed to run inside the enterprise's own infrastructure.
 * **India VDA §194S TDS Support:** Automatically calculates and verifies Tax Deducted at Source (TDS) requirements for Virtual Digital Assets prior to cryptographic execution.
-* **Append-Only Audit Trails:** Every authorization decision is written asynchronously to an immutable database, ensuring enterprise-grade auditability without sacrificing execution speed.
+* **Append-Only Audit Trails:** Authorization decisions are written to a database table whose triggers reject deletes and restrict updates.
 
 ---
 
-## 🌊 HyperFluid DEX Integration
+## 🌊 HyperFluid DEX Integration (planned, not live)
 
-AgentExec extends its x402 primitives into decentralized trading via the **HyperFluid DEX**, a zero-cost settlement engine operating as a high-frequency, in-memory matching engine.
+> HyperFluid is a design. No contract is deployed and no trading is available.
 
-* **Dual-Signature Asset Swaps:** HyperFluid utilizes the `receiveWithAuthorization` function. Both the Maker and Taker sign gasless authorizations. When the engine matches the order off-chain, it batches the dual signatures and submits them to the `HyperFluidSettlement` smart contract.
-* **Atomic Rollbacks:** Utilizing `try/catch` logic at the smart contract level, if one signature in a batch of 50 fails (e.g., the Maker canceled their nonce), the contract gracefully skips it and settles the remaining 49 trades, preventing total batch reversion.
-* **No Vault Risk:** Funds remain in the users' or agents' personal wallets until the exact millisecond the trade is matched and executed, eliminating smart contract honeypot vulnerabilities.
+The plan is to extend AgentExec's x402 primitives into decentralized trading via the **HyperFluid DEX**, an in-memory matching engine.
+
+* **Dual-Signature Asset Swaps:** HyperFluid would use the `receiveWithAuthorization` function. The Maker and Taker would both sign gasless authorizations. When the engine matched an order off-chain, it would batch the two signatures and submit them to a `HyperFluidSettlement` smart contract.
+* **Atomic Rollbacks:** If one signature in a batch of 50 failed (e.g., the Maker canceled their nonce), the contract would skip it and settle the other 49 trades instead of reverting the whole batch.
+* **No Vault:** Funds would stay in the users' or agents' own wallets until the trade settled.
 
 ---
 
 ## 📦 WebMCP & Developer Tooling
 
-AgentExec is designed for immediate developer adoption via a modular, open-source stack. The system supports the Model Context Protocol (WebMCP), allowing local LLMs (such as Ollama/Qwen) and autonomous bots (like `@blocksurfer`) to ingest API logic dynamically.
+AgentExec is designed for immediate developer adoption via modular, open-source `@ngtchain/*` packages. The AgentExec service itself is not open source. The system supports the Model Context Protocol (WebMCP), allowing local LLMs (such as Ollama/Qwen) and autonomous bots (like `@blocksurfer`) to ingest API logic dynamically.
 
 ### Official NPM Packages
 
+Versions as of December 2026.
+
 | Package | Version | Description |
 | :--- | :--- | :--- |
-| [`@ngtchain/mcp`](https://www.npmjs.com/) | `v1.1.0` | The core WebMCP compliance architecture. |
-| [`@ngtchain/client`](https://www.npmjs.com/) | `v1.1.0` | Client-side libraries for agent signature generation. |
-| [`@ngtchain/paywall`](https://www.npmjs.com/) | `v0.1.0` | Express/Fastify middleware for API gating. |
+| [`@ngtchain/mcp`](https://www.npmjs.com/package/@ngtchain/mcp) | `1.10.0` | MCP server that lets an agent pay for API calls within per-call caps and a 24-hour budget. |
+| [`@ngtchain/client`](https://www.npmjs.com/package/@ngtchain/client) | `1.5.6` | Client that signs x402 payments locally. |
+| [`@ngtchain/paywall`](https://www.npmjs.com/package/@ngtchain/paywall) | `0.5.0` | Express middleware, and a framework-independent check, for charging per API call. |
+| [`@ngtchain/agentkit`](https://www.npmjs.com/package/@ngtchain/agentkit) | `0.1.5` | Coinbase AgentKit action provider for paying x402 USDC paywalls. |
 
 **Registry Listing:** `io.github.Har50/gateway`
 
@@ -79,25 +83,52 @@ AgentExec is designed for immediate developer adoption via a modular, open-sourc
 
 ## 🚀 Quick Start
 
-To gate your existing Express/Fastify API with the AgentExec x402 paywall:
+To charge for a route in your Express API:
 
 ```bash
-npm install @ngtchain/paywall @ngtchain/client
+npm install @ngtchain/paywall viem express
 ```
 
 ```typescript
-import { x402TradingMiddleware } from '@ngtchain/paywall';
+import { ngtPaywall } from '@ngtchain/paywall';
 import express from 'express';
 
 const app = express();
 
-// Protect your endpoint with a 0.001 USDC fee
-app.post('/api/premium-data', x402TradingMiddleware({ fee: 0.001, currency: 'USDC' }), (req, res) => {
-  res.json({ data: "Highly valuable, agent-accessible data." });
+// Charge 0.001 USDC on Base for each call
+const paywall = ngtPaywall({
+  payTo: process.env.PAY_TO, // wallet that receives the USDC
+  accept: [{ asset: 'USDC', price: '0.001' }],
+  facilitatorKey: process.env.FACILITATOR_KEY, // wallet with a little Base ETH; pays settlement gas
+  rpcUrl: process.env.BASE_RPC_URL, // required; startup fails without it
+});
+
+app.post('/api/premium-data', paywall, (req, res) => {
+  res.json({ data: 'Highly valuable, agent-accessible data.' });
 });
 
 app.listen(4000);
 ```
+
+An unpaid call gets a `402` challenge. A paid call is settled on Base before your handler runs. Keep `FACILITATOR_KEY` in the environment, never in source. For other frameworks, use `createNgtPaywall` from the same package.
+
+---
+
+## Copyright and permitted use
+
+© 2026 Plavena (proprietorship of Harsh Dhillon). All rights reserved.
+
+**You may** read this paper, link to it, share complete and unchanged copies for free, and quote short parts with credit and a link.
+
+**Without written permission you may not** publish changed copies, present this work as your own, sell it, or reuse its text, tables or diagrams in another product, website or white paper.
+
+- **Not a licence to our software.** This paper explains what the product does. It gives no right to copy our private code, designs or hosted services, and no patent or trademark rights.
+- **Open-source packages.** The `@ngtchain/*` npm packages are under the MIT licence, and that licence decides how you may use them.
+- **Open standards.** x402, HTTP 402, EIP-3009, EIP-712 and MCP are public standards. We do not claim to own them.
+- **Names.** Do not use the NGT Chain, AgentExec, VPC Shield or VeloSwitch names or logos in a way that suggests we made or approve your product.
+- **Your legal rights stay.** Nothing here limits uses the law already allows.
+
+To ask for permission: support@ngtchain.com
 
 ---
 *Built for a resilient, agent-driven economy on Base.*
